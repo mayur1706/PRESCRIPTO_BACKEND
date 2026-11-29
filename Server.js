@@ -25,7 +25,7 @@ app.use('/api/user', userRouter)
 // localhost:5000/api/admin/add-doctor
 
 app.get('/', (req, res) => {
-    res.send('API WORKING')
+    res.send('API IS WORKING')
 })
 
 app.listen(PORT, () => {
