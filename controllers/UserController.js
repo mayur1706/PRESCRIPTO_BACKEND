@@ -6,6 +6,11 @@ import { v2 as cloudinary } from 'cloudinary'
 import doctorModel from '../models/DoctorModel.js';
 import appointmentModel from '../models/AppointmentModel.js';
 import razorpay from 'razorpay'
+import { LambdaClient, InvokeCommand } from '@aws-sdk/client-lambda';
+
+const lambdaClient = new LambdaClient({
+  region: 'ap-south-1'
+});
 //api to register user
 
 const registerUser = async (req, res) => {
@@ -34,6 +39,15 @@ const registerUser = async (req, res) => {
 
     const newUser = new userModel(userData)
     const user = await newUser.save();
+
+    await lambdaClient.send(new InvokeCommand({
+      FunctionName: 'prescripto-welcome-email',
+      InvocationType: 'Event',
+      Payload: Buffer.from(JSON.stringify({
+        name: user.name,
+        email: user.email
+      }))
+    }));
 
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
     res.json({ success: true, token })
@@ -204,8 +218,8 @@ const cancelAppointment = async (req, res) => {
 
 //api to make payment of appointment using razorpay
 const razorpayInstance = new razorpay({
-  key_id:process.env.RAZORPAY_KEY_ID,
-  key_secret:process.env.RAZORPAY_KEY_SECRET
+  key_id: process.env.RAZORPAY_KEY_ID,
+  key_secret: process.env.RAZORPAY_KEY_SECRET
 })
 const paymentRazorpay = async (req, res) => {
   try {
@@ -231,17 +245,17 @@ const paymentRazorpay = async (req, res) => {
   }
 }
 //api to verify payment
-const verifyRazorpay = async (req,res)=>{
+const verifyRazorpay = async (req, res) => {
   try {
-    const {razorpay_order_id} = req.body;
+    const { razorpay_order_id } = req.body;
     const orderInfo = await razorpayInstance.orders.fetch(razorpay_order_id)
 
-    if(orderInfo.status === 'paid'){
-      await appointmentModel.findByIdAndUpdate(orderInfo.receipt,{payment:true})
-      res.json({success:true,message:"Payment Successfull"})
+    if (orderInfo.status === 'paid') {
+      await appointmentModel.findByIdAndUpdate(orderInfo.receipt, { payment: true })
+      res.json({ success: true, message: "Payment Successfull" })
     }
-    else{
-      res.json({success:true,message:"Payment Failed"})
+    else {
+      res.json({ success: true, message: "Payment Failed" })
     }
 
   } catch (error) {
@@ -250,4 +264,4 @@ const verifyRazorpay = async (req,res)=>{
   }
 }
 
-export { registerUser, loginUser, getProfile, updateProfile, bookAppointment, listAppointment, cancelAppointment,paymentRazorpay,verifyRazorpay}
+export { registerUser, loginUser, getProfile, updateProfile, bookAppointment, listAppointment, cancelAppointment, paymentRazorpay, verifyRazorpay }
